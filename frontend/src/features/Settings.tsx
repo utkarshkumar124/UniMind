@@ -13,6 +13,7 @@ import {
   LogOut,
   UserCheck,
 } from 'lucide-react'
+import { apiUrl } from '../services/api'
 import { authService, getStoredAuthUser } from '../services/auth'
 import {
   getUserSettings,
@@ -59,7 +60,7 @@ export default function Settings() {
   useEffect(() => {
     const onAuth = () => setAuthUser(getStoredAuthUser())
     window.addEventListener('unimind:auth_updated', onAuth)
-    fetch('/api/v1/health')
+    fetch(apiUrl('/api/v1/health'))
       .then((res) => {
         if (res.ok) return res.json()
         throw new Error('Unavailable')

@@ -67,6 +67,13 @@ class TestConfigSettings(unittest.TestCase):
         self.assertEqual(settings.get_gemini_api_key(), test_key)
         self.assertEqual(settings.GEMINI_API_KEY.get_secret_value(), test_key)
 
+    def test_cors_origin_regex_configurable(self):
+        """Verify optional ALLOWED_ORIGIN_REGEX field is parsed cleanly for Vercel previews."""
+        s_default = Settings()
+        self.assertIsNone(s_default.ALLOWED_ORIGIN_REGEX)
+        s_regex = Settings(ALLOWED_ORIGIN_REGEX=r"^https://.*\.vercel\.app$")
+        self.assertEqual(s_regex.ALLOWED_ORIGIN_REGEX, r"^https://.*\.vercel\.app$")
+
 
 if __name__ == "__main__":
     unittest.main()

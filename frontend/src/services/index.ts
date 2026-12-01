@@ -1,4 +1,5 @@
 import type { ChatService, DocumentService, Doc, Reply, Source, Conversation, Message, LlmMode } from './types'
+import { apiUrl } from './api'
 import {
   getConversations,
   saveConversation,
@@ -106,7 +107,7 @@ export const chatService: ChatService = {
   ): Promise<Reply> {
     let res: Response
     try {
-      res = await fetch('/api/v1/chat', {
+      res = await fetch(apiUrl('/api/v1/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -161,7 +162,7 @@ export const documentService: DocumentService = {
   async list(): Promise<Doc[]> {
     let res: Response
     try {
-      res = await fetch('/api/v1/documents')
+      res = await fetch(apiUrl('/api/v1/documents'))
     } catch {
       throw new Error('Could not reach the UniMind backend to load documents.')
     }
@@ -191,7 +192,7 @@ export const documentService: DocumentService = {
       return undefined
     }
     try {
-      const res = await fetch(`/api/v1/documents/${encodeURIComponent(id)}`)
+      const res = await fetch(apiUrl(`/api/v1/documents/${encodeURIComponent(id)}`))
       if (res.ok) {
         const detail = await res.json()
         return mapBackendDoc(detail)
@@ -210,7 +211,7 @@ export const documentService: DocumentService = {
 
     let res: Response
     try {
-      res = await fetch('/api/v1/documents/upload', {
+      res = await fetch(apiUrl('/api/v1/documents/upload'), {
         method: 'POST',
         body: formData,
       })
@@ -228,7 +229,7 @@ export const documentService: DocumentService = {
 
     // Trigger indexing; don't hide errors if user inspects status later
     try {
-      await fetch(`/api/v1/documents/${encodeURIComponent(doc.id)}/process`, {
+      await fetch(apiUrl(`/api/v1/documents/${encodeURIComponent(doc.id)}/process`), {
         method: 'POST',
       })
     } catch {
@@ -240,7 +241,7 @@ export const documentService: DocumentService = {
 
   async process(id: string, force = false): Promise<void> {
     const res = await fetch(
-      `/api/v1/documents/${encodeURIComponent(id)}/process?force=${force ? 'true' : 'false'}`,
+      apiUrl(`/api/v1/documents/${encodeURIComponent(id)}/process?force=${force ? 'true' : 'false'}`),
       { method: 'POST' }
     )
     if (!res.ok) {
@@ -249,7 +250,7 @@ export const documentService: DocumentService = {
   },
 
   async remove(id: string): Promise<void> {
-    const res = await fetch(`/api/v1/documents/${encodeURIComponent(id)}`, {
+    const res = await fetch(apiUrl(`/api/v1/documents/${encodeURIComponent(id)}`), {
       method: 'DELETE',
     })
     if (!res.ok) {

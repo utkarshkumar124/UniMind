@@ -1,0 +1,14 @@
+backend/
+tests/
+scripts/
+knowledge_base/
+data/
+vector_store/
+documentation/
+requirements.txt
+Dockerfile
+.dockerignore
+render.yaml
+*.py
+*.md
+.env

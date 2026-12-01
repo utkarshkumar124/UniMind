@@ -1,6 +1,6 @@
 """Core configuration and settings for UniMind."""
 
-from typing import List, Union
+from typing import List, Optional, Union
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import json
@@ -27,6 +27,7 @@ class Settings(BaseSettings):
 
     # CORS Settings
     ALLOWED_ORIGINS: Union[List[str], str] = list(DEFAULT_DEV_ORIGINS)
+    ALLOWED_ORIGIN_REGEX: Optional[str] = None
     CORS_ALLOW_CREDENTIALS: bool = True
 
     @property

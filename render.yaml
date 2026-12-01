@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: unimind-api
+    runtime: docker
+    plan: standard # Requires >= 2 GB RAM for PyTorch + multilingual-e5-small (~1.3-1.6 GB RSS)
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: HOST
+        value: 0.0.0.0
+      - key: LLM_PROVIDER
+        value: auto
+      - key: GEMINI_MODEL
+        value: gemini-3-flash-preview
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGIN_REGEX
+        value: ^https://.*\.vercel\.app$
+      # Optional: uncomment below if you attach a Render Persistent Disk mounted at /app/storage
+      # - key: SQLITE_DB_PATH
+      #   value: /app/storage/unimind.db
+      # - key: DATA_RAW_DIR
+      #   value: /app/storage/raw
+      # - key: DATA_PROCESSED_DIR
+      #   value: /app/storage/processed
+      # - key: VECTOR_STORE_DIR
+      #   value: /app/storage/vector_store

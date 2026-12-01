@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js'
 import { supabase, isSupabaseConfigured } from './supabase'
+import { apiUrl } from './api'
 import { saveUserSettings, getUserSettings } from './storage'
 import type { AuthUser } from './types'
 
@@ -96,7 +97,7 @@ export const authService = {
       return mapped
     }
 
-    const res = await fetch('/api/v1/auth/login', {
+    const res = await fetch(apiUrl('/api/v1/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
@@ -178,7 +179,7 @@ export const authService = {
       }
     }
 
-    const res = await fetch('/api/v1/auth/register', {
+    const res = await fetch(apiUrl('/api/v1/auth/register'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -211,7 +212,7 @@ export const authService = {
       }
     }
 
-    const res = await fetch('/api/v1/auth/forgot-password', {
+    const res = await fetch(apiUrl('/api/v1/auth/forgot-password'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
@@ -250,7 +251,7 @@ export const authService = {
     resetCode: string
     newPassword: string
   }): Promise<string> {
-    const res = await fetch('/api/v1/auth/reset-password', {
+    const res = await fetch(apiUrl('/api/v1/auth/reset-password'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -275,7 +276,7 @@ export const authService = {
     }
     if (!token) return
     try {
-      await fetch('/api/v1/auth/logout', {
+      await fetch(apiUrl('/api/v1/auth/logout'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -299,7 +300,7 @@ export const authService = {
     const token = getStoredAuthToken()
     if (!token) return null
     try {
-      const res = await fetch('/api/v1/auth/me', {
+      const res = await fetch(apiUrl('/api/v1/auth/me'), {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!res.ok) {

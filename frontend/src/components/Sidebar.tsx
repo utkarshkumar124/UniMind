@@ -15,6 +15,7 @@ import {
   LogOut,
 } from 'lucide-react'
 import { chatService } from '../services'
+import { apiUrl } from '../services/api'
 import { authService, getStoredAuthUser } from '../services/auth'
 import { getUserSettings, getSavedAnswers } from '../services/storage'
 import type { AuthUser, Conversation, UserSettings as UserSettingsType } from '../services/types'
@@ -98,7 +99,7 @@ export default function Sidebar({
     window.addEventListener('unimind:settings_updated', handleSettingsUpdate)
     window.addEventListener('unimind:auth_updated', handleAuthUpdate)
 
-    fetch('/api/v1/health')
+    fetch(apiUrl('/api/v1/health'))
       .then(async (r) => {
         if (!r.ok) throw new Error('offline')
         const data = await r.json()

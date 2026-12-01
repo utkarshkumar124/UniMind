@@ -13,6 +13,7 @@ python-multipart>=0.0.9
 
 # Document Ingestion & Parsing (Phase 2 - Pipeline)
 pymupdf>=1.24.0
+reportlab>=4.1.0
 
 # Embeddings & Vector Search (Phase 2 - RAG Engine)
 sentence-transformers>=2.5.0
