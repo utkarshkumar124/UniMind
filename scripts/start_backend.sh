@@ -12,4 +12,4 @@ if [ ! -f "$VEC_DIR/current_generation.json" ]; then
   python scripts/ingest_knowledge_base.py
 fi
 
-exec uvicorn backend.app.main:app --host "${HOST:-0.0.0.0}" --port "${PORT:-8000}"
+exec uvicorn backend.app.main:app --host "${HOST:-0.0.0.0}" --port "${PORT:-80}"

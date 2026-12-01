@@ -3,8 +3,9 @@ FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HF_HOME=/app/.cache/huggingface \
+    EMBEDDING_BATCH_SIZE=8 \
     HOST=0.0.0.0 \
-    PORT=8000
+    PORT=80
 
 WORKDIR /app
 
@@ -30,9 +31,9 @@ RUN mkdir -p data/raw data/processed data/evaluation vector_store \
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('intfloat/multilingual-e5-small')" \
     && python scripts/ingest_knowledge_base.py
 
-EXPOSE 8000
+EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
-    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\",\"8000\")}/health', timeout=5)"
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\",\"80\")}/health', timeout=5)"
 
 CMD ["sh", "scripts/start_backend.sh"]

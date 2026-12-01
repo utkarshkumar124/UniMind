@@ -1,13 +1,50 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "installCommand": "cd frontend && npm ci",
-  "buildCommand": "cd frontend && npm run build",
-  "outputDirectory": "frontend/dist",
+  "services": {
+    "frontend": {
+      "root": "frontend",
+      "framework": "vite",
+      "rewrites": [
+        {
+          "source": "/((?!assets/|.*\\..*).*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "app": {
+      "runtime": "container",
+      "root": ".",
+      "entrypoint": "Dockerfile"
+    }
+  },
   "rewrites": [
     {
-      "source": "/((?!assets/|.*\\..*).*)",
-      "destination": "/index.html"
+      "source": "/api/(.*)",
+      "destination": { "service": "app" }
+    },
+    {
+      "source": "/health",
+      "destination": { "service": "app" }
+    },
+    {
+      "source": "/ready",
+      "destination": { "service": "app" }
+    },
+    {
+      "source": "/docs",
+      "destination": { "service": "app" }
+    },
+    {
+      "source": "/redoc",
+      "destination": { "service": "app" }
+    },
+    {
+      "source": "/openapi.json",
+      "destination": { "service": "app" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "frontend" }
     }
   ]
 }
