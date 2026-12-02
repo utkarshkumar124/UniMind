@@ -3,6 +3,8 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import AsyncMock, MagicMock, patch
+import httpx
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -107,6 +109,67 @@ class TestAuthAPI(unittest.TestCase):
             headers={"Authorization": f"Bearer {new_tok}"},
         )
         self.assertEqual(after_logout.status_code, 401)
+
+    def test_supabase_proxy_rejects_disallowed_paths(self):
+        res = self.client.get("/api/v1/auth/supabase/rest/v1/users")
+        self.assertEqual(res.status_code, 404)
+
+    def test_supabase_proxy_returns_503_when_unconfigured(self):
+        with patch.object(auth_route.settings, "SUPABASE_URL", ""):
+            res = self.client.get("/api/v1/auth/supabase/settings")
+            self.assertEqual(res.status_code, 503)
+
+    def test_supabase_proxy_forwards_allowed_auth_path(self):
+        mock_response = MagicMock()
+        mock_response.status_code = 200
+        mock_response.content = b'{"external":{"email":true,"google":false}}'
+        mock_response.headers = {"content-type": "application/json"}
+
+        mock_client = MagicMock()
+        mock_client.request = AsyncMock(return_value=mock_response)
+        mock_cm = MagicMock()
+        mock_cm.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_cm.__aexit__ = AsyncMock(return_value=None)
+
+        with (
+            patch.object(auth_route.settings, "SUPABASE_URL", "https://demo123.supabase.co"),
+            patch.object(auth_route.settings, "SUPABASE_ANON_KEY", "sb_publishable_demo"),
+            patch.object(auth_route.httpx, "AsyncClient", return_value=mock_cm),
+        ):
+            res = self.client.get("/api/v1/auth/supabase/settings")
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(res.json()["external"]["email"], True)
+            mock_client.request.assert_awaited_once()
+            called_kwargs = mock_client.request.call_args.kwargs
+            self.assertEqual(called_kwargs["url"], "https://demo123.supabase.co/auth/v1/settings")
+            self.assertEqual(called_kwargs["headers"]["apikey"], "sb_publishable_demo")
+
+    def test_supabase_proxy_maps_521_or_network_error_to_503(self):
+        mock_521 = MagicMock()
+        mock_521.status_code = 521
+        mock_521.content = b""
+        mock_521.headers = {}
+
+        mock_client = MagicMock()
+        mock_client.request = AsyncMock(return_value=mock_521)
+        mock_cm = MagicMock()
+        mock_cm.__aenter__ = AsyncMock(return_value=mock_client)
+        mock_cm.__aexit__ = AsyncMock(return_value=None)
+
+        with (
+            patch.object(auth_route.settings, "SUPABASE_URL", "https://demo123.supabase.co"),
+            patch.object(auth_route.httpx, "AsyncClient", return_value=mock_cm),
+        ):
+            res = self.client.get("/api/v1/auth/supabase/settings")
+            self.assertEqual(res.status_code, 503)
+
+        mock_client.request = AsyncMock(side_effect=httpx.ConnectError("DNS failed"))
+        with (
+            patch.object(auth_route.settings, "SUPABASE_URL", "https://demo123.supabase.co"),
+            patch.object(auth_route.httpx, "AsyncClient", return_value=mock_cm),
+        ):
+            res2 = self.client.post("/api/v1/auth/supabase/signup", json={"email": "a@b.com"})
+            self.assertEqual(res2.status_code, 503)
 
 
 if __name__ == "__main__":

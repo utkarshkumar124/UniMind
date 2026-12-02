@@ -144,6 +144,21 @@ html[data-font-size='large'] {
     box-shadow: 0 0 0 3px rgba(16, 18, 22, 0.1);
   }
 
+  .input:-webkit-autofill,
+  .input:-webkit-autofill:hover,
+  .input:-webkit-autofill:focus,
+  .liquid-glass-input:-webkit-autofill {
+    -webkit-text-fill-color: var(--text);
+    caret-color: var(--text);
+    box-shadow: 0 0 0 1000px #151821 inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  :root[data-theme='light'] .input:-webkit-autofill,
+  :root[data-theme='light'] .liquid-glass-input:-webkit-autofill {
+    box-shadow: 0 0 0 1000px #ffffff inset;
+  }
+
   button:not(:disabled) {
     cursor: pointer;
   }

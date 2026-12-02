@@ -1,7 +1,9 @@
 """Authentication endpoints for Sign In, Register, Forgot Password, and Session Management."""
 
 from typing import Optional
-from fastapi import APIRouter, Header, HTTPException, status
+from urllib.parse import urlparse
+import httpx
+from fastapi import APIRouter, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from backend.app.core.config import settings
@@ -13,6 +15,31 @@ from backend.app.services.auth_service import (
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+ALLOWED_SUPABASE_AUTH_PATHS = frozenset(
+    {
+        "settings",
+        "signup",
+        "token",
+        "recover",
+        "user",
+        "logout",
+        "verify",
+        "otp",
+        "magiclink",
+        "resend",
+        "health",
+    }
+)
+ALLOWED_SUPABASE_PROXY_HEADERS = (
+    "content-type",
+    "apikey",
+    "authorization",
+    "accept",
+    "x-client-info",
+    "x-supabase-api-version",
+)
+MAX_PROXY_BODY_BYTES = 64 * 1024
 
 
 class UserProfile(BaseModel):
@@ -140,3 +167,71 @@ async def logout(authorization: Optional[str] = Header(default=None)) -> Message
     token = _extract_bearer_token(authorization)
     auth_service.logout_token(token)
     return MessageResponse(message="Signed out successfully.")
+
+
+@router.api_route(
+    "/supabase/{auth_path:path}",
+    methods=["GET", "POST", "PUT", "DELETE"],
+    include_in_schema=False,
+)
+async def proxy_supabase_auth(auth_path: str, request: Request) -> Response:
+    """Same-origin proxy for allowlisted Supabase GoTrue endpoints when direct browser access is blocked."""
+    clean_path = auth_path.strip("/")
+    if clean_path not in ALLOWED_SUPABASE_AUTH_PATHS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported Supabase Auth path.")
+
+    supabase_base = settings.get_supabase_url()
+    if not supabase_base:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase Auth proxy is not configured.",
+        )
+
+    parsed_base = urlparse(supabase_base)
+    if parsed_base.scheme != "https" or not parsed_base.netloc.endswith(".supabase.co"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Invalid Supabase Auth host configuration.",
+        )
+
+    body = await request.body()
+    if len(body) > MAX_PROXY_BODY_BYTES:
+        raise HTTPException(status_code=status.HTTP_413_CONTENT_TOO_LARGE, detail="Auth payload too large.")
+
+    headers = {
+        h: request.headers[h]
+        for h in ALLOWED_SUPABASE_PROXY_HEADERS
+        if h in request.headers
+    }
+    if "apikey" not in headers and settings.SUPABASE_ANON_KEY:
+        headers["apikey"] = settings.SUPABASE_ANON_KEY
+
+    target_url = f"{supabase_base}/auth/v1/{clean_path}"
+    if request.url.query:
+        target_url = f"{target_url}?{request.url.query}"
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=False) as client:
+            upstream_res = await client.request(
+                method=request.method,
+                url=target_url,
+                headers=headers,
+                content=body if body else None,
+            )
+    except httpx.HTTPError as err:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase Auth service is temporarily unreachable.",
+        ) from err
+
+    if upstream_res.status_code >= 520:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase Auth service is temporarily unavailable.",
+        )
+
+    return Response(
+        content=upstream_res.content,
+        status_code=upstream_res.status_code,
+        media_type=upstream_res.headers.get("content-type", "application/json"),
+    )

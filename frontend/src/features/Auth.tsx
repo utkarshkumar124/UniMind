@@ -12,6 +12,7 @@ import {
   Hash,
 } from 'lucide-react'
 import { authService } from '../services/auth'
+import { getSupabaseAuthSettings } from '../services/supabase'
 
 type AuthMode = 'signin' | 'register' | 'forgot' | 'reset'
 
@@ -42,6 +43,7 @@ export default function Auth() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [googleEnabled, setGoogleEnabled] = useState(usingSupabase)
 
   useEffect(() => {
     const paramMode = searchParams.get('mode') as AuthMode | null
@@ -64,12 +66,34 @@ export default function Auth() {
   }, [])
 
   useEffect(() => {
-    return authService.subscribeSupabaseEvents(() => {
-      setMode('reset')
-      setError(null)
-      setNotice('Verified! Enter your new password below.')
-    })
-  }, [])
+    let active = true
+    if (usingSupabase) {
+      getSupabaseAuthSettings().then((s) => {
+        if (active && s?.external && typeof s.external.google === 'boolean') {
+          setGoogleEnabled(s.external.google)
+        }
+      })
+    }
+    const unsubscribe = authService.subscribeSupabaseEvents(
+      () => {
+        setMode('reset')
+        setError(null)
+        setNotice('Verified! Enter your new password below.')
+      },
+      () => {
+        const hasCallback =
+          window.location.hash.includes('access_token') ||
+          window.location.search.includes('code=')
+        if (hasCallback) {
+          navigate('/', { replace: true })
+        }
+      }
+    )
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [navigate, usingSupabase])
 
   const switchMode = (next: AuthMode) => {
     setMode(next)
@@ -524,7 +548,7 @@ export default function Auth() {
           )}
 
           {/* Sign in with Google Option */}
-          {(mode === 'signin' || mode === 'register') && (
+          {(mode === 'signin' || mode === 'register') && googleEnabled && (
             <div className="relative z-10 space-y-3">
               <div className="flex items-center gap-3 text-[11.5px] text-ink3 uppercase tracking-wider">
                 <div className="h-px flex-1 bg-white/10" />

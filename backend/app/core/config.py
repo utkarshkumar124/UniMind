@@ -1,7 +1,8 @@
 """Core configuration and settings for UniMind."""
 
 from typing import List, Optional, Union
-from pydantic import SecretStr, field_validator
+from urllib.parse import urlparse
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import json
 
@@ -89,12 +90,32 @@ class Settings(BaseSettings):
     LOCAL_LLM_MAX_TOKENS: int = 768
     LOCAL_LLM_REASONING_EFFORT: str = "none"
 
+    # Optional Supabase Auth configuration (reused by same-origin auth proxy)
+    SUPABASE_URL: str = Field(
+        default="",
+        validation_alias=AliasChoices("SUPABASE_URL", "VITE_SUPABASE_URL"),
+    )
+    SUPABASE_ANON_KEY: str = Field(
+        default="",
+        validation_alias=AliasChoices("SUPABASE_ANON_KEY", "VITE_SUPABASE_ANON_KEY"),
+    )
+
     def get_gemini_api_key(self) -> str:
         """Safely expose the raw API key secret string only when explicitly invoking the LLM client."""
         return self.GEMINI_API_KEY.get_secret_value()
 
+    def get_supabase_url(self) -> str:
+        """Return validated https://<ref>.supabase.co base URL or empty string if unconfigured."""
+        candidate = (self.SUPABASE_URL or "").strip().rstrip("/")
+        if not candidate or "your-project-ref" in candidate:
+            return ""
+        parsed = urlparse(candidate)
+        if parsed.scheme != "https" or not parsed.netloc.endswith(".supabase.co"):
+            return ""
+        return f"{parsed.scheme}://{parsed.netloc}"
+
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(".env", "frontend/.env.local"),
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=True,
