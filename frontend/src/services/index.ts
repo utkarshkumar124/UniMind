@@ -11,6 +11,52 @@ import {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+const RETRYABLE_HTTP_STATUSES = new Set([502, 503, 504])
+
+function waitWithSignal(ms: number, signal?: AbortSignal | null): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.reject(new DOMException('Aborted', 'AbortError'))
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
+async function fetchWithColdStartRetry(
+  url: string,
+  init: RequestInit | undefined,
+  networkErrorMessage: string,
+  maxRetries = 1
+): Promise<Response> {
+  const signal = init?.signal
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError')
+    }
+    try {
+      const res = await fetch(url, init)
+      if (!RETRYABLE_HTTP_STATUSES.has(res.status) || attempt === maxRetries) {
+        return res
+      }
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err
+      if (attempt === maxRetries) {
+        throw new Error(networkErrorMessage)
+      }
+    }
+    await waitWithSignal(1200 * (attempt + 1), signal)
+  }
+  throw new Error(networkErrorMessage)
+}
+
 function mapBackendDoc(item: any): Doc {
   const filename = item.filename || 'Document.pdf'
   const ext = (filename.split('.').pop() || 'pdf').toLowerCase()
@@ -105,9 +151,9 @@ export const chatService: ChatService = {
     llmProvider?: LlmMode,
     history?: Array<{ role: 'user' | 'assistant'; content: string }>
   ): Promise<Reply> {
-    let res: Response
-    try {
-      res = await fetch(apiUrl('/api/v1/chat'), {
+    const res = await fetchWithColdStartRetry(
+      apiUrl('/api/v1/chat'),
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -117,11 +163,10 @@ export const chatService: ChatService = {
           ...(history && history.length > 0 ? { history } : {}),
         }),
         signal,
-      })
-    } catch (e: any) {
-      if (e?.name === 'AbortError') throw e
-      throw new Error('Could not connect to the UniMind backend. Check that the server is running.')
-    }
+      },
+      'Could not connect to the UniMind backend. Please wait a moment and retry.',
+      2
+    )
 
     if (!res.ok) {
       const msg = await parseErrorMessage(res, 'Failed to generate answer')
@@ -160,12 +205,12 @@ let knownDocIds: Set<string> | null = null
 
 export const documentService: DocumentService = {
   async list(): Promise<Doc[]> {
-    let res: Response
-    try {
-      res = await fetch(apiUrl('/api/v1/documents'))
-    } catch {
-      throw new Error('Could not reach the UniMind backend to load documents.')
-    }
+    const res = await fetchWithColdStartRetry(
+      apiUrl('/api/v1/documents'),
+      undefined,
+      'Could not reach the UniMind backend to load documents.',
+      1
+    )
 
     if (!res.ok) {
       throw new Error(await parseErrorMessage(res, 'Could not load documents'))
@@ -209,15 +254,15 @@ export const documentService: DocumentService = {
     formData.append('department', department)
     formData.append('category', category)
 
-    let res: Response
-    try {
-      res = await fetch(apiUrl('/api/v1/documents/upload'), {
+    const res = await fetchWithColdStartRetry(
+      apiUrl('/api/v1/documents/upload'),
+      {
         method: 'POST',
         body: formData,
-      })
-    } catch {
-      throw new Error('Could not reach the backend server to upload the document.')
-    }
+      },
+      'Could not reach the backend server to upload the document.',
+      1
+    )
 
     if (!res.ok) {
       throw new Error(await parseErrorMessage(res, 'Document upload failed'))
