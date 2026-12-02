@@ -28,7 +28,6 @@ import {
   removeSavedAnswerByContent,
   isAnswerSaved,
   getUserSettings,
-  saveUserSettings,
   getConversations,
 } from '../services/storage'
 import SourcePanel from '../components/SourcePanel'
@@ -690,19 +689,6 @@ export default function Chat() {
           />
 
           <div className="shrink-0 flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                const order: LlmMode[] = ['auto', 'gemini', 'local']
-                const next = order[(order.indexOf(llmMode) + 1) % order.length]
-                setLlmMode(next)
-                saveUserSettings({ llmMode: next })
-              }}
-              title="Switch answer model: Auto (Gemma 4 -> Gemini 3) -> Gemini 3 -> Gemma 4"
-              className="ios-glass-chip hidden sm:inline-flex items-center px-2.5 h-8 rounded-full text-[11.5px] font-medium text-ink2 hover:text-ink transition-colors"
-            >
-              {llmMode === 'local' ? 'Gemma 4' : llmMode === 'gemini' ? 'Gemini 3' : 'Auto LLM'}
-            </button>
             {busy ? (
               <button
                 type="button"
@@ -869,36 +855,6 @@ export default function Chat() {
                         <Sparkles size={13} className="text-accent shrink-0" />
                         <span className="hidden sm:inline whitespace-nowrap">Grounded mode</span>
                       </button>
-
-                      <div
-                        className="inline-flex items-center p-0.5 rounded-full border border-line bg-bg/70 shrink-0"
-                        role="group"
-                        aria-label="Answer LLM mode"
-                      >
-                        {(
-                          [
-                            { id: 'auto', label: 'Auto' },
-                            { id: 'gemini', label: 'Gemini 3' },
-                            { id: 'local', label: 'Gemma 4' },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              setLlmMode(opt.id)
-                              saveUserSettings({ llmMode: opt.id })
-                            }}
-                            className={`px-2 sm:px-2.5 h-7 rounded-full text-[11.5px] sm:text-[12px] font-medium whitespace-nowrap transition-colors ${
-                              llmMode === opt.id
-                                ? 'bg-pill text-pill-ink'
-                                : 'text-ink2 hover:text-ink'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
                     </div>
 
                     <button
